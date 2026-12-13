@@ -1,88 +1,219 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>セレスティアルマグナニミティ[0] 週次価格推移</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/papaparse"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RO装備価格（積み上げ棒グラフ）</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
-    body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; background: #f9f9fb; color: #333; }
-    .card { background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-    h1 { font-size: 1.4rem; margin-bottom: 8px; }
-    p.sub { color: #666; font-size: 0.9rem; margin-bottom: 24px; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      margin: 0;
+      padding: 24px;
+      background: #f5f7fa;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 8px;
+    }
+    .status {
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin-bottom: 16px;
+    }
+    .chart-box {
+      position: relative;
+      height: 440px;
+      width: 100%;
+    }
+    .legend-list {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      font-size: 0.88rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>セレスティアルマグナニミティ[0] 価格推移（週単位）</h1>
-    <p class="sub">集計基準：月曜始まり / 単位：M Zeny（100万Zeny）</p>
-    <canvas id="priceChart"></canvas>
+  <div class="container">
+    <h1>RO装備価格（日別・5色積み上げ棒グラフ）</h1>
+    <div id="status" class="status">prices.csv を読み込み中...</div>
+    <div class="chart-box">
+      <canvas id="stackedPriceChart"></canvas>
+    </div>
+    <div id="itemSummary" class="legend-list"></div>
   </div>
 
   <script>
-    // 日付からその週の月曜日(YYYY-MM-DD)を返す関数
-    function getMonday(dateStr) {
-      const d = new Date(dateStr);
-      const day = d.getDay();
-      const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-      const monday = new Date(d.setDate(diff));
-      return monday.toISOString().split('T')[0];
+    const PALETTE = [
+      { bg: 'rgba(37, 99, 235, 0.85)', border: '#1d4ed8', hex: '#2563eb' },
+      { bg: 'rgba(16, 185, 129, 0.85)', border: '#047857', hex: '#10b981' },
+      { bg: 'rgba(245, 158, 11, 0.85)', border: '#b45309', hex: '#f59e0b' },
+      { bg: 'rgba(239, 68, 68, 0.85)', border: '#b91c1c', hex: '#ef4444' },
+      { bg: 'rgba(139, 92, 246, 0.85)', border: '#6d28d9', hex: '#8b5cf6' }
+    ];
+
+    function parseCsv(text) {
+      const lines = text
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      if (lines.length === 0) return [];
+
+      const firstCols = lines[0].split(',').map((c) => c.trim());
+      const startIdx = (firstCols[0] === 'date' || isNaN(Number(firstCols[1]))) ? 1 : 0;
+
+      const rows = [];
+      for (let i = startIdx; i < lines.length; i++) {
+        const cols = lines[i].split(',').map((c) => c.trim());
+        const date = cols[0] || '';
+        const price = Number((cols[1] || '').replace(/,/g, ''));
+        const note = cols.slice(2).join(',').trim() || '未分類';
+        if (date && Number.isFinite(price)) {
+          rows.push({ date, price, note });
+        }
+      }
+      return rows;
     }
 
-    Papa.parse('prices.csv', {
-      download: true,
-      header: true,
-      skipEmptyLines: true,
-      complete: function(results) {
-        const weeklyMap = {};
+    function renderSummaryCards(rows, items) {
+      const summaryEl = document.getElementById('itemSummary');
+      summaryEl.innerHTML = '';
 
-        results.data.forEach(row => {
-          if (!row.date || !row.price) return;
-          const weekKey = getMonday(row.date.trim());
-          const priceM = Number(row.price) / 1000000; // M(メガ)単位に変換
-          if (!weeklyMap[weekKey]) weeklyMap[weekKey] = [];
-          weeklyMap[weekKey].push(priceM);
+      items.forEach((item, idx) => {
+        const color = PALETTE[idx % PALETTE.length];
+        const matched = rows.filter((r) => r.note === item);
+        const latest = matched[matched.length - 1];
+
+        const card = document.createElement('div');
+        card.className = 'legend-item';
+
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.backgroundColor = color.hex;
+
+        const text = document.createElement('span');
+        text.textContent = latest
+          ? `${item}: ${latest.price.toLocaleString()} zeny (${latest.date})`
+          : `${item}: データなし`;
+
+        card.appendChild(swatch);
+        card.appendChild(text);
+        summaryEl.appendChild(card);
+      });
+    }
+
+    async function init() {
+      const statusEl = document.getElementById('status');
+      try {
+        const res = await fetch('./prices.csv?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} で prices.csv を取得できませんでした`);
+        }
+        const csvText = await res.text();
+        const rows = parseCsv(csvText);
+
+        if (rows.length === 0) {
+          statusEl.textContent = '表示できる有効な価格データが prices.csv にありません。';
+          return;
+        }
+
+        // 日付昇順・アイテム一覧（最大5色サイクル）
+        const dates = Array.from(new Set(rows.map((r) => r.date))).sort();
+        const items = Array.from(new Set(rows.map((r) => r.note))).slice(0, 5);
+
+        // 同一日付・同一アイテムが複数ある場合は最新（後ろの行）を採用
+        const priceMap = new Map();
+        for (const r of rows) {
+          priceMap.set(`${r.date}__${r.note}`, r.price);
+        }
+
+        const datasets = items.map((item, idx) => {
+          const color = PALETTE[idx % PALETTE.length];
+          return {
+            label: item,
+            data: dates.map((d) => priceMap.get(`${d}__${item}`) ?? 0),
+            backgroundColor: color.bg,
+            borderColor: color.border,
+            borderWidth: 1,
+            maxBarThickness: 96
+          };
         });
 
-        const labels = Object.keys(weeklyMap).sort();
-        const avgData = labels.map(w => {
-          const arr = weeklyMap[w];
-          return Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10;
-        });
-        const minData = labels.map(w => Math.min(...weeklyMap[w]));
+        statusEl.textContent = `表示日付: ${dates.join(', ')} / 対象装備: ${items.length} 種類（全 ${rows.length} 行）`;
+        renderSummaryCards(rows, items);
 
-        new Chart(document.getElementById('priceChart'), {
-          type: 'line',
+        const ctx = document.getElementById('stackedPriceChart').getContext('2d');
+        new Chart(ctx, {
+          type: 'bar',
           data: {
-            labels: labels.map(d => d + ' 週'),
-            datasets: [
-              {
-                label: '週平均価格 (M Zeny)',
-                data: avgData,
-                borderColor: '#2563eb',
-                backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                tension: 0.2,
-                fill: true
-              },
-              {
-                label: '週最安値 (M Zeny)',
-                data: minData,
-                borderColor: '#10b981',
-                borderDash: [5, 5],
-                tension: 0.2
-              }
-            ]
+            labels: dates,
+            datasets
           },
           options: {
             responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: (context) => {
+                    const val = Number(context.raw || 0);
+                    return `${context.dataset.label}: ${val.toLocaleString()} zeny`;
+                  }
+                }
+              }
+            },
             scales: {
-              y: { beginAtZero: false, title: { display: true, text: '価格 (M Zeny)' } }
+              x: {
+                stacked: true
+              },
+              y: {
+                stacked: true,
+                ticks: {
+                  callback: (val) => Number(val).toLocaleString()
+                }
+              }
             }
           }
         });
+      } catch (err) {
+        statusEl.textContent = `読み込み・描画エラー: ${err.message}`;
       }
-    });
+    }
+
+    init();
   </script>
 </body>
 </html>
