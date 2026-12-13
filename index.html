@@ -118,15 +118,13 @@
       <div class="control-group">
         <label for="pkgSelect">パッケージ:</label>
         <select id="pkgSelect">
+          <option value="anniv24">24thアニバーサリーパッケージ</option>
           <option value="summer2026">サマーパッケージ2026</option>
           <option value="anniv23">23rdアニバーサリーパッケージ</option>
-          <option value="anniv24">24thアニバーサリーパッケージ</option>
           <option value="anniv22">22ndアニバーサリーパッケージ</option>
-          <option value="summer2025">サマーパッケージ2025</option>
         </select>
       </div>
     </div>
-
     <div id="pkgTotals" class="pkg-totals"></div>
     <div id="status" class="status">prices.csv を読み込み中...</div>
     <div class="chart-box">
@@ -145,6 +143,16 @@
     ];
 
     const PACKAGES = {
+      anniv24: {
+        label: '24thアニバーサリーパッケージ',
+        items: [
+          'レイディアントアビスグリーブ[1]',
+          'トリニティサーベラス[1]',
+          'ヴィクトール・カエリ・アウラ[1]',
+          'アウェイキング・グリモワール[0]',
+          'クロノアルケミア[0]'
+        ]
+      },
       summer2026: {
         label: 'サマーパッケージ2026',
         items: [
@@ -165,16 +173,6 @@
           'グローバルライセンス[0]'
         ]
       },
-      anniv24: {
-        label: '24thアニバーサリーパッケージ',
-        items: [
-          'レイディアントアビスグリーブ[1]',
-          'トリニティサーベラス[1]',
-          'ヴィクトール・カエリ・アウラ[1]',
-          'アウェイキング・グリモワール[0]',
-          'クロノアルケミア[0]'
-        ]
-      },
       anniv22: {
         label: '22ndアニバーサリーパッケージ',
         items: [
@@ -184,18 +182,10 @@
           'パーマフロストオブリビオン[0]',
           '心外無刀[1]'
         ]
-      },
-      summer2025: {
-        label: 'サマーパッケージ2025',
-        items: [
-          'バリアントデビルズホーン[0]',
-          'セレスティアルヴァーチャー[0]',
-          'グラットンサーベラス[1]',
-          'マギアヴィタ[1]',
-          'アビスセイバーガーブ[1]'
-        ]
       }
     };
+
+    const DEFAULT_PKG_KEY = Object.keys(PACKAGES)[0];
 
     let allRows = [];
     let chartInstance = null;
@@ -207,12 +197,9 @@
         .split('\n')
         .map((l) => l.trim())
         .filter((l) => l.length > 0);
-
       if (lines.length === 0) return [];
-
       const firstCols = lines[0].split(',').map((c) => c.trim());
       const startIdx = (firstCols[0] === 'date' || isNaN(Number(firstCols[1]))) ? 1 : 0;
-
       const rows = [];
       for (let i = startIdx; i < lines.length; i++) {
         const cols = lines[i].split(',').map((c) => c.trim());
@@ -243,24 +230,19 @@
     function renderPackageTotals(activeKey) {
       const totalsEl = document.getElementById('pkgTotals');
       totalsEl.innerHTML = '';
-
       Object.entries(PACKAGES).forEach(([key, pkg]) => {
         const { total, matchedCount } = calcPackageLatestTotal(pkg.items);
         const card = document.createElement('div');
         card.className = `pkg-total-card${key === activeKey ? ' active' : ''}`;
-
         const nameEl = document.createElement('div');
         nameEl.className = 'pkg-name';
         nameEl.textContent = pkg.label;
-
         const amtEl = document.createElement('div');
         amtEl.className = 'pkg-amount';
         amtEl.textContent = `合計: ${total.toLocaleString()} zeny`;
-
         const subEl = document.createElement('div');
         subEl.className = 'pkg-sub';
         subEl.textContent = `登録装備: ${matchedCount} / ${pkg.items.length} 件`;
-
         card.appendChild(nameEl);
         card.appendChild(amtEl);
         card.appendChild(subEl);
@@ -271,24 +253,17 @@
     function renderSummaryCards(rows, items) {
       const summaryEl = document.getElementById('itemSummary');
       summaryEl.innerHTML = '';
-
       items.forEach((item, idx) => {
         const color = PALETTE[idx % PALETTE.length];
         const matched = rows.filter((r) => r.note === item);
         const latest = matched[matched.length - 1];
-
         const card = document.createElement('div');
         card.className = 'legend-item';
-
         const swatch = document.createElement('span');
         swatch.className = 'swatch';
         swatch.style.backgroundColor = color.hex;
-
         const text = document.createElement('span');
-        text.textContent = latest
-          ? `${item}: ${latest.price.toLocaleString()} zeny (${latest.date})`
-          : `${item}: prices.csv に未登録`;
-
+        text.textContent = latest ? `${item}: ${latest.price.toLocaleString()} zeny (${latest.date})` : `${item}: prices.csv に未登録`;
         card.appendChild(swatch);
         card.appendChild(text);
         summaryEl.appendChild(card);
@@ -296,26 +271,21 @@
     }
 
     function renderPackageChart(pkgKey) {
-      const pkg = PACKAGES[pkgKey] || PACKAGES.summer2026;
+      const pkg = PACKAGES[pkgKey] || PACKAGES[DEFAULT_PKG_KEY];
       const statusEl = document.getElementById('status');
       const titleEl = document.getElementById('pageTitle');
       const ctx = document.getElementById('pkgChart').getContext('2d');
-
       titleEl.textContent = `RO装備価格 — ${pkg.label}`;
       renderPackageTotals(pkgKey);
-
       if (chartInstance) {
         chartInstance.destroy();
       }
-
       const filtered = allRows.filter((r) => pkg.items.includes(r.note));
       const dates = Array.from(new Set(filtered.map((r) => r.date))).sort();
-
       const priceMap = new Map();
       for (const r of filtered) {
         priceMap.set(`${r.date}__${r.note}`, r.price);
       }
-
       const datasets = pkg.items.map((item, idx) => {
         const color = PALETTE[idx % PALETTE.length];
         return {
@@ -327,30 +297,21 @@
           maxBarThickness: 96
         };
       });
-
       const dayTotal = dates.length > 0
         ? dates.map((d) => {
             const sum = pkg.items.reduce((acc, item) => acc + (priceMap.get(`${d}__${item}`) ?? 0), 0);
             return `${d}: ${sum.toLocaleString()} zeny`;
           }).join(' / ')
         : '該当データなし';
-
       statusEl.textContent = `${pkg.label}（5装備）｜ 日別合計: ${dayTotal}`;
       renderSummaryCards(filtered, pkg.items);
-
       chartInstance = new Chart(ctx, {
         type: 'bar',
-        data: {
-          labels: dates,
-          datasets
-        },
+        data: { labels: dates, datasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          interaction: {
-            mode: 'index',
-            intersect: false
-          },
+          interaction: { mode: 'index', intersect: false },
           plugins: {
             tooltip: {
               callbacks: {
@@ -362,9 +323,7 @@
             }
           },
           scales: {
-            x: {
-              stacked: true
-            },
+            x: { stacked: true },
             y: {
               stacked: true,
               ticks: {
@@ -379,26 +338,6 @@
     async function init() {
       const statusEl = document.getElementById('status');
       const selectEl = document.getElementById('pkgSelect');
-
       try {
         const res = await fetch('./prices.csv?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} で prices.csv を取得できませんでした`);
-        }
-        const csvText = await res.text();
-        allRows = parseCsv(csvText);
-
-        selectEl.addEventListener('change', () => {
-          renderPackageChart(selectEl.value);
-        });
-
-        renderPackageChart(selectEl.value);
-      } catch (err) {
-        statusEl.textContent = `読み込み・描画エラー: ${err.message}`;
-      }
-    }
-
-    init();
-  </script>
-</body>
-</html>
+        if
