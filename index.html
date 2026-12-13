@@ -48,7 +48,7 @@
     }
     .pkg-totals {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 12px;
       margin-bottom: 16px;
     }
@@ -120,6 +120,7 @@
         <select id="pkgSelect">
           <option value="pkg_a">パッケージA（トゥーサイドウィングほか）</option>
           <option value="anniv23">23rdアニバーサリーパッケージ</option>
+          <option value="anniv24">24thアニバーサリーパッケージ</option>
         </select>
       </div>
     </div>
@@ -161,6 +162,16 @@
           'セレスティアルインテグリティ[0]',
           'グローバルライセンス[0]'
         ]
+      },
+      anniv24: {
+        label: '24thアニバーサリーパッケージ',
+        items: [
+          'レイディアントアビスグリーブ[1]',
+          'トリニティサーベラス[1]',
+          'ヴィクトール・カエリ・アウラ[1]',
+          'アウェイキング・グリモワール[0]',
+          'クロノアルケミア[0]'
+        ]
       }
     };
 
@@ -194,7 +205,6 @@
     }
 
     function calcPackageLatestTotal(pkgItems) {
-      // 各装備の最新（CSV後ろ側）の価格を取得して合計
       const latestMap = new Map();
       for (const r of allRows) {
         if (pkgItems.includes(r.note)) {
