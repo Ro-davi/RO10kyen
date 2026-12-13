@@ -340,4 +340,21 @@
       const selectEl = document.getElementById('pkgSelect');
       try {
         const res = await fetch('./prices.csv?t=' + Date.now(), { cache: 'no-store' });
-        if
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} で prices.csv を取得できませんでした`);
+        }
+        const csvText = await res.text();
+        allRows = parseCsv(csvText);
+        selectEl.addEventListener('change', () => {
+          renderPackageChart(selectEl.value);
+        });
+        renderPackageChart(selectEl.value);
+      } catch (err) {
+        statusEl.textContent = `読み込み・描画エラー: ${err.message}`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
