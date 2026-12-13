@@ -64,14 +64,13 @@ def already_recorded(csv_path: str, target_date: str) -> bool:
     return False
 
 
-def append_price(csv_path: str, date_str: str, price: int) -> None:
-    file_exists = os.path.exists(csv_path)
-    with open(csv_path, mode="a", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        # 新規作成時のみヘッダーを書き込む（既存index.htmlの列名に合わせて調整してください）
-        if not file_exists:
-            writer.writerow(["date", "price"])
-        writer.writerow([date_str, price])
+def append_price(csv_path: str, date_str: str, price: int, note: str = "自動取得") -> None:
+  file_exists = os.path.exists(csv_path)
+  with open(csv_path, mode="a", encoding="utf-8", newline="") as f:
+    writer = csv.writer(f)
+    if not file_exists:
+      writer.writerow(["date", "price", "note"])
+    writer.writerow([date_str, price, note])
 
 
 def main() -> None:
