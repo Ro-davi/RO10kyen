@@ -118,7 +118,7 @@
       <div class="control-group">
         <label for="pkgSelect">パッケージ:</label>
         <select id="pkgSelect">
-          <option value="pkg_a">パッケージA（トゥーサイドウィングほか）</option>
+          <option value="summer2026">サマーパッケージ2026</option>
           <option value="anniv23">23rdアニバーサリーパッケージ</option>
           <option value="anniv24">24thアニバーサリーパッケージ</option>
         </select>
@@ -143,8 +143,8 @@
     ];
 
     const PACKAGES = {
-      pkg_a: {
-        label: 'パッケージA（トゥーサイドウィングほか）',
+      summer2026: {
+        label: 'サマーパッケージ2026',
         items: [
           'トゥーサイドウィング[0]',
           'マグヌス・ドミヌス[1]',
@@ -274,7 +274,7 @@
     }
 
     function renderPackageChart(pkgKey) {
-      const pkg = PACKAGES[pkgKey] || PACKAGES.pkg_a;
+      const pkg = PACKAGES[pkgKey] || PACKAGES.summer2026;
       const statusEl = document.getElementById('status');
       const titleEl = document.getElementById('pageTitle');
       const ctx = document.getElementById('pkgChart').getContext('2d');
