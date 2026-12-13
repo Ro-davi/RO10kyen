@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ƒZƒŒƒXƒeƒBƒAƒ‹ƒ}ƒOƒiƒjƒ~ƒeƒB[0] TŸ‰¿Ši„ˆÚ</title>
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://jsdelivr.net"></script>
+  <title>ã‚»ãƒ¬ã‚¹ãƒ†ã‚£ã‚¢ãƒ«ãƒã‚°ãƒŠãƒ‹ãƒŸãƒ†ã‚£[0] é€±æ¬¡ä¾¡æ ¼æ¨ç§»</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse"></script>
   <style>
     body { font-family: sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; background: #f9f9fb; color: #333; }
     .card { background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
@@ -15,13 +15,13 @@
 </head>
 <body>
   <div class="card">
-    <h1>ƒZƒŒƒXƒeƒBƒAƒ‹ƒ}ƒOƒiƒjƒ~ƒeƒB[0] ‰¿Ši„ˆÚiT’PˆÊj</h1>
-    <p class="sub">WŒvŠî€FŒ—jn‚Ü‚è / ’PˆÊFM Zenyi100–œZenyj</p>
+    <h1>ã‚»ãƒ¬ã‚¹ãƒ†ã‚£ã‚¢ãƒ«ãƒã‚°ãƒŠãƒ‹ãƒŸãƒ†ã‚£[0] ä¾¡æ ¼æ¨ç§»ï¼ˆé€±å˜ä½ï¼‰</h1>
+    <p class="sub">é›†è¨ˆåŸºæº–ï¼šæœˆæ›œå§‹ã¾ã‚Š / å˜ä½ï¼šM Zenyï¼ˆ100ä¸‡Zenyï¼‰</p>
     <canvas id="priceChart"></canvas>
   </div>
 
   <script>
-    // “ú•t‚©‚ç‚»‚ÌT‚ÌŒ—j“ú(YYYY-MM-DD)‚ğ•Ô‚·ŠÖ”
+    // æ—¥ä»˜ã‹ã‚‰ãã®é€±ã®æœˆæ›œæ—¥(YYYY-MM-DD)ã‚’è¿”ã™é–¢æ•°
     function getMonday(dateStr) {
       const d = new Date(dateStr);
       const day = d.getDay();
@@ -40,7 +40,7 @@
         results.data.forEach(row => {
           if (!row.date || !row.price) return;
           const weekKey = getMonday(row.date.trim());
-          const priceM = Number(row.price) / 1000000; // M(ƒƒK)’PˆÊ‚É•ÏŠ·
+          const priceM = Number(row.price) / 1000000; // M(ãƒ¡ã‚¬)å˜ä½ã«å¤‰æ›
           if (!weeklyMap[weekKey]) weeklyMap[weekKey] = [];
           weeklyMap[weekKey].push(priceM);
         });
@@ -55,10 +55,10 @@
         new Chart(document.getElementById('priceChart'), {
           type: 'line',
           data: {
-            labels: labels.map(d => d + ' T'),
+            labels: labels.map(d => d + ' é€±'),
             datasets: [
               {
-                label: 'T•½‹Ï‰¿Ši (M Zeny)',
+                label: 'é€±å¹³å‡ä¾¡æ ¼ (M Zeny)',
                 data: avgData,
                 borderColor: '#2563eb',
                 backgroundColor: 'rgba(37, 99, 235, 0.1)',
@@ -66,7 +66,7 @@
                 fill: true
               },
               {
-                label: 'TÅˆÀ’l (M Zeny)',
+                label: 'é€±æœ€å®‰å€¤ (M Zeny)',
                 data: minData,
                 borderColor: '#10b981',
                 borderDash: [5, 5],
@@ -77,7 +77,7 @@
           options: {
             responsive: true,
             scales: {
-              y: { beginAtZero: false, title: { display: true, text: '‰¿Ši (M Zeny)' } }
+              y: { beginAtZero: false, title: { display: true, text: 'ä¾¡æ ¼ (M Zeny)' } }
             }
           }
         });
