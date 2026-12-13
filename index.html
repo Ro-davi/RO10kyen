@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RO装備価格（パッケージ切替・積み上げ棒グラフ）</title>
+  <title>RO装備価格（パッケージ別合計・グラフ）</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     body {
@@ -27,7 +27,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
     h1 {
       font-size: 1.25rem;
@@ -40,11 +40,42 @@
     }
     select {
       font-size: 0.95rem;
-      padding: 6px 10px;
+      padding: 6px 12px;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       background: #fff;
       color: #111827;
+    }
+    .pkg-totals {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .pkg-total-card {
+      padding: 12px 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+    .pkg-total-card.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+    .pkg-name {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    .pkg-amount {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .pkg-sub {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 2px;
     }
     .status {
       font-size: 0.9rem;
@@ -83,19 +114,20 @@
 <body>
   <div class="container">
     <div class="header-row">
-      <h1>RO装備価格（パッケージ切替・5色積み上げ棒グラフ）</h1>
+      <h1 id="pageTitle">RO装備価格（パッケージ別グラフ）</h1>
       <div class="control-group">
         <label for="pkgSelect">パッケージ:</label>
         <select id="pkgSelect">
-          <option value="current">現在の登録データ（prices.csv）</option>
+          <option value="pkg_a">パッケージA（トゥーサイドウィングほか）</option>
           <option value="anniv23">23rdアニバーサリーパッケージ</option>
-          <option value="both">両方（全10装備）</option>
         </select>
       </div>
     </div>
-    <div id="status" class="status">データを読み込み中...</div>
+
+    <div id="pkgTotals" class="pkg-totals"></div>
+    <div id="status" class="status">prices.csv を読み込み中...</div>
     <div class="chart-box">
-      <canvas id="stackedPriceChart"></canvas>
+      <canvas id="pkgChart"></canvas>
     </div>
     <div id="itemSummary" class="legend-list"></div>
   </div>
@@ -109,15 +141,30 @@
       { bg: 'rgba(139, 92, 246, 0.85)', border: '#6d28d9', hex: '#8b5cf6' }
     ];
 
-    const ANNIV_23_ROWS = [
-      { date: '2026-12-13', price: 35000000, note: 'アルカナム・コルヴス・コラクス[1]', pkg: 'anniv23' },
-      { date: '2026-12-13', price: 90000000, note: 'ソリッドステートレコグニション[0]', pkg: 'anniv23' },
-      { date: '2026-12-13', price: 55000000, note: 'アーリースカイ・ロイヤルフェイバー[1]', pkg: 'anniv23' },
-      { date: '2026-12-13', price: 350000000, note: 'セレスティアルインテグリティ[0]', pkg: 'anniv23' },
-      { date: '2026-12-13', price: 22000000, note: 'グローバルライセンス[0]', pkg: 'anniv23' }
-    ];
+    const PACKAGES = {
+      pkg_a: {
+        label: 'パッケージA（トゥーサイドウィングほか）',
+        items: [
+          'トゥーサイドウィング[0]',
+          'マグヌス・ドミヌス[1]',
+          'ヴェスティギアサーベラス[1]',
+          'プライモーディアルウェポンズ[0]',
+          'セレスティアルマグナニミティ[0]'
+        ]
+      },
+      anniv23: {
+        label: '23rdアニバーサリーパッケージ',
+        items: [
+          'アルカナム・コルヴス・コラクス[1]',
+          'ソリッドステートレコグニション[0]',
+          'アーリースカイ・ロイヤルフェイバー[1]',
+          'セレスティアルインテグリティ[0]',
+          'グローバルライセンス[0]'
+        ]
+      }
+    };
 
-    let csvRows = [];
+    let allRows = [];
     let chartInstance = null;
 
     function parseCsv(text) {
@@ -140,10 +187,53 @@
         const price = Number((cols[1] || '').replace(/,/g, ''));
         const note = cols.slice(2).join(',').trim() || '未分類';
         if (date && Number.isFinite(price)) {
-          rows.push({ date, price, note, pkg: 'current' });
+          rows.push({ date, price, note });
         }
       }
       return rows;
+    }
+
+    function calcPackageLatestTotal(pkgItems) {
+      // 各装備の最新（CSV後ろ側）の価格を取得して合計
+      const latestMap = new Map();
+      for (const r of allRows) {
+        if (pkgItems.includes(r.note)) {
+          latestMap.set(r.note, r.price);
+        }
+      }
+      let total = 0;
+      for (const item of pkgItems) {
+        total += latestMap.get(item) ?? 0;
+      }
+      return { total, matchedCount: latestMap.size };
+    }
+
+    function renderPackageTotals(activeKey) {
+      const totalsEl = document.getElementById('pkgTotals');
+      totalsEl.innerHTML = '';
+
+      Object.entries(PACKAGES).forEach(([key, pkg]) => {
+        const { total, matchedCount } = calcPackageLatestTotal(pkg.items);
+        const card = document.createElement('div');
+        card.className = `pkg-total-card${key === activeKey ? ' active' : ''}`;
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'pkg-name';
+        nameEl.textContent = pkg.label;
+
+        const amtEl = document.createElement('div');
+        amtEl.className = 'pkg-amount';
+        amtEl.textContent = `合計: ${total.toLocaleString()} zeny`;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'pkg-sub';
+        subEl.textContent = `登録装備: ${matchedCount} / ${pkg.items.length} 件`;
+
+        card.appendChild(nameEl);
+        card.appendChild(amtEl);
+        card.appendChild(subEl);
+        totalsEl.appendChild(card);
+      });
     }
 
     function renderSummaryCards(rows, items) {
@@ -165,7 +255,7 @@
         const text = document.createElement('span');
         text.textContent = latest
           ? `${item}: ${latest.price.toLocaleString()} zeny (${latest.date})`
-          : `${item}: データなし`;
+          : `${item}: prices.csv に未登録`;
 
         card.appendChild(swatch);
         card.appendChild(text);
@@ -173,42 +263,28 @@
       });
     }
 
-    function renderByPackage(pkgKey) {
+    function renderPackageChart(pkgKey) {
+      const pkg = PACKAGES[pkgKey] || PACKAGES.pkg_a;
       const statusEl = document.getElementById('status');
-      const ctx = document.getElementById('stackedPriceChart').getContext('2d');
+      const titleEl = document.getElementById('pageTitle');
+      const ctx = document.getElementById('pkgChart').getContext('2d');
 
-      let activeRows = [];
-      let pkgTitle = '';
-      if (pkgKey === 'anniv23') {
-        activeRows = ANNIV_23_ROWS;
-        pkgTitle = '23rdアニバーサリーパッケージ';
-      } else if (pkgKey === 'both') {
-        activeRows = [...csvRows, ...ANNIV_23_ROWS];
-        pkgTitle = '両方（prices.csv + 23rdアニバーサリーパッケージ）';
-      } else {
-        activeRows = csvRows;
-        pkgTitle = '現在の登録データ（prices.csv）';
-      }
+      titleEl.textContent = `RO装備価格 — ${pkg.label}`;
+      renderPackageTotals(pkgKey);
 
       if (chartInstance) {
         chartInstance.destroy();
       }
 
-      if (activeRows.length === 0) {
-        statusEl.textContent = `${pkgTitle} に表示できるデータがありません。`;
-        document.getElementById('itemSummary').innerHTML = '';
-        return;
-      }
-
-      const dates = Array.from(new Set(activeRows.map((r) => r.date))).sort();
-      const items = Array.from(new Set(activeRows.map((r) => r.note)));
+      const filtered = allRows.filter((r) => pkg.items.includes(r.note));
+      const dates = Array.from(new Set(filtered.map((r) => r.date))).sort();
 
       const priceMap = new Map();
-      for (const r of activeRows) {
+      for (const r of filtered) {
         priceMap.set(`${r.date}__${r.note}`, r.price);
       }
 
-      const datasets = items.map((item, idx) => {
+      const datasets = pkg.items.map((item, idx) => {
         const color = PALETTE[idx % PALETTE.length];
         return {
           label: item,
@@ -220,8 +296,15 @@
         };
       });
 
-      statusEl.textContent = `[${pkgTitle}] 日付: ${dates.join(', ')} / 装備数: ${items.length} 件`;
-      renderSummaryCards(activeRows, items);
+      const dayTotal = dates.length > 0
+        ? dates.map((d) => {
+            const sum = pkg.items.reduce((acc, item) => acc + (priceMap.get(`${d}__${item}`) ?? 0), 0);
+            return `${d}: ${sum.toLocaleString()} zeny`;
+          }).join(' / ')
+        : '該当データなし';
+
+      statusEl.textContent = `${pkg.label}（5装備）｜ 日別合計: ${dayTotal}`;
+      renderSummaryCards(filtered, pkg.items);
 
       chartInstance = new Chart(ctx, {
         type: 'bar',
@@ -267,19 +350,20 @@
 
       try {
         const res = await fetch('./prices.csv?t=' + Date.now(), { cache: 'no-store' });
-        if (res.ok) {
-          const csvText = await res.text();
-          csvRows = parseCsv(csvText);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} で prices.csv を取得できませんでした`);
         }
+        const csvText = await res.text();
+        allRows = parseCsv(csvText);
+
+        selectEl.addEventListener('change', () => {
+          renderPackageChart(selectEl.value);
+        });
+
+        renderPackageChart(selectEl.value);
       } catch (err) {
-        statusEl.textContent = `prices.csv の読み込み警告: ${err.message}`;
+        statusEl.textContent = `読み込み・描画エラー: ${err.message}`;
       }
-
-      selectEl.addEventListener('change', () => {
-        renderByPackage(selectEl.value);
-      });
-
-      renderByPackage(selectEl.value);
     }
 
     init();
