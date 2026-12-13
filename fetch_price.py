@@ -53,15 +53,22 @@ def extract_price(html: str) -> int | None:
 
 
 def already_recorded(csv_path: str, target_date: str) -> bool:
-    if not os.path.exists(csv_path):
-        return False
-    with open(csv_path, mode="r", encoding="utf-8", newline="") as f:
-        reader = csv.reader(f)
-        header = next(reader, None)
-        for row in reader:
-            if row and row[0].strip() == target_date:
-                return True
+  if not os.path.exists(csv_path):
     return False
+  for enc in ("utf-8-sig", "utf-8", "cp932"):
+    try:
+      with open(
+          csv_path, mode="r", encoding=enc, newline=""
+      ) as f:
+        reader = csv.reader(f)
+        next(reader, None)
+        for row in reader:
+          if row and row[0].strip() == target_date:
+            return True
+      return False
+    except UnicodeDecodeError:
+      continue
+  return False
 
 
 def append_price(csv_path: str, date_str: str, price: int, note: str = "自動取得") -> None:
