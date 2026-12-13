@@ -33,18 +33,37 @@ def fetch_html(url: str) -> str:
   return raw.decode("utf-8", errors="replace")
 
 
+def parse_zenny(text: str) -> int | None:
+  m = re.search(r"([0-9]{1,3}(?:,[0-9]{3})+)", text.strip())
+  if not m:
+    return None
+  return int(m.group(1).replace(",", ""))
+
+
 def extract_price(html: str) -> int | None:
   """
-    UnitrixのHTMLから価格（整数）を抽出する関数。
-    ※実際のテーブル構造や価格表記に合わせてセレクタや正規表現を調整してください。
+    UnitrixのHTMLから最新の販売価格（整数）を抽出する。
+    1. ログ表から「販売」行の最新価格を探す
+    2. 見つからなければ「販売露店」表から「不明」以外の最新数値を探す
     """
   soup = BeautifulSoup(html, "html.parser")
 
-  # 例1: テーブル行や要素からカンマ区切りの数値（例: 123,456,789z や 123,456,789）を抽出する場合
-  text = soup.get_text(" ", strip=True)
-  match = re.search(r"([0-9]{1,3}(?:,[0-9]{3})+)\s*(?:z|Z|zeny|Zenny)?", text)
-  if match:
-    return int(match.group(1).replace(",", ""))
+  # 1. ログ表（名称, 種別, 価格, ...）から最初の「販売」行を取得
+  for tr in soup.select("table tr"):
+    cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
+    if len(cells) >= 3 and cells[1] == "販売":
+      price = parse_zenny(cells[2])
+      if price is not None:
+        return price
+
+  # 2. フォールバック：販売露店（1日ごと/1週間ごと）の表から「不明」でない最初の価格を取得
+  for tr in soup.select("table tr"):
+    cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
+    if len(cells) >= 4 and re.match(r"^\d{2}/\d{2}", cells[0]):
+      for cand in (cells[1], cells[3], cells[2]):
+        price = parse_zenny(cand)
+        if price is not None:
+          return price
 
   return None
 
@@ -89,16 +108,14 @@ def main() -> None:
   try:
     html = fetch_html(URL)
   except HTTPError as e:
-    raise RuntimeError(
-        f"HTTPエラー（{e.code}）が発生しました。Unitrix側のアクセス制限やURLを確認してください。"
-    ) from e
+    raise RuntimeError(f"HTTPエラー（{e.code}）が発生しました。") from e
   except URLError as e:
     raise RuntimeError(f"通信エラーが発生しました: {e.reason}") from e
 
   price = extract_price(html)
   if price is None:
     raise RuntimeError(
-        "価格を抽出できませんでした。extract_price() の抽出条件をUnitrixのHTML構造に合わせて調整してください。"
+        "価格を抽出できませんでした。HTML内のテーブル構造を確認してください。"
     )
 
   append_price(CSV_PATH, today_jst, price, note="Unitrix")
